@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IVR Bypass</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101418;
+      --card: #1a2129;
+      --line: #2c3844;
+      --text: #e8eef4;
+      --muted: #93a3b3;
+      --teal: #3cbea8;
+      --amber: #e0ad55;
+      --blue: #79b7ef;
+      --green: #86c99a;
+      --red: #e08b84;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header, main { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 28px 0 8px; }
+    h1 { margin: 0 0 6px; font-size: 28px; font-weight: 650; }
+    p { color: var(--muted); line-height: 1.45; }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0 8px; }
+    .steps div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+    .steps strong { display: block; margin-bottom: 4px; }
+    .layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px 0 40px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+    label { display: block; margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
+    input {
+      width: 100%;
+      background: #0e1318;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: inherit;
+    }
+    button {
+      font: inherit;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      background: var(--teal);
+      color: #06221d;
+      font-weight: 650;
+    }
+    button.secondary { background: #24303a; color: var(--text); }
+    button.danger { background: #6e3330; color: #ffd7d4; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; margin-top: 14px; }
+    .row button { flex: 1; }
+    .preset { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .preset button { text-align: left; background: #24303a; color: var(--text); font-weight: 500; }
+    .phase {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #24303a;
+      font-size: 13px;
+      letter-spacing: 0.03em;
+    }
+    .phase.IVR { background: #4a3b1d; color: var(--amber); }
+    .phase.HOLD, .phase.LISTENING, .phase.DIALING { background: #1b3348; color: var(--blue); }
+    .phase.HUMAN, .phase.ENGAGING, .phase.CALLING_BPO { background: #1d3b34; color: var(--teal); }
+    .phase.LIVE { background: #1d3a28; color: var(--green); }
+    .phase.ERROR { background: #4a2424; color: var(--red); }
+    .log { max-height: 220px; overflow: auto; font-family: Consolas, monospace; font-size: 12px; }
+    .log div { padding: 4px 6px; border-bottom: 1px solid #24303a; }
+    .log div.alert {
+      background: #4a2a14;
+      color: #ffd89b;
+      border-left: 3px solid var(--amber);
+      font-weight: 650;
+    }
+    .log div.error { color: var(--red); }
+    .log div.warn { color: var(--amber); }
+    .alert-banner {
+      display: none;
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #3d2814;
+      border: 1px solid var(--amber);
+      color: #ffe2b3;
+      font-weight: 600;
+    }
+    .alert-banner.on { display: block; }
+    #upload-btn { width: 100%; margin-top: 10px; }
+    .bubble { margin: 8px 0; padding: 8px 10px; border-radius: 8px; }
+    .bubble.tpa { background: #24303a; }
+    .bubble.ai { background: #16362f; }
+    .who { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+    #setup { white-space: pre-wrap; }
+    .steps div.on { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
+    .mind { display: grid; grid-template-columns: 1.2fr 0.8fr 1.2fr; gap: 8px; margin: 12px 0; }
+    .mind div { background: #12181e; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+    .mind span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .mind p { margin: 0; color: var(--text); }
+    .meters { display: grid; gap: 6px; margin-bottom: 12px; }
+    .meter { display: grid; grid-template-columns: 64px 1fr 28px; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+    .meter i { display: block; height: 8px; border-radius: 99px; background: #24303a; overflow: hidden; }
+    .meter b { display: block; height: 100%; width: 0; background: var(--teal); }
+    .meter.ivr b { background: var(--amber); }
+    .meter.hold b { background: var(--blue); }
+    .meter.human b { background: var(--green); }
+    #play { width: 100%; margin-top: 8px; }
+    @media (max-width: 800px) {
+      .steps, .layout, .mind { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>IVR Bypass</h1>
+    <p>The BPO agent starts the monitor and goes back to work. This line sits through the TPA menu and the “please wait” hold. When a person speaks, it says hello, keeps them for a moment, and rings the BPO agent into the call.</p>
+    <div class="steps" id="steps">
+      <div data-step="ivr"><strong>1. IVR</strong>Stay quiet. Press English once if the menu offers it.</div>
+      <div data-step="hold"><strong>2. Hold</strong>Stay on the line while the queue plays. The BPO phone does not ring yet.</div>
+      <div data-step="person"><strong>3. Person</strong>Say hi and answer only enough to keep them on the line.</div>
+      <div data-step="handoff"><strong>4. Handoff</strong>Call the BPO agent and connect them. The AI stops talking.</div>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="card">
+      <h2>Live call</h2>
+      <p id="setup">Checking setup…</p>
+      <label for="tpa">TPA number</label>
+      <input id="tpa" placeholder="+1..." />
+      <label for="bpo">BPO agent number</label>
+      <input id="bpo" placeholder="+1..." />
+      <div class="row">
+        <button id="start" type="button">Start monitor</button>
+        <button id="hangup" class="danger" type="button" disabled>Hang up</button>
+      </div>
+      <h2>Upload voice recording</h2>
+      <p>Upload a call recording. The agent distinguishes IVR from a live human voice, shows an alert in the logs, and triggers a call to the number below.</p>
+      <label for="audio-file">Voice recording (WAV, MP3, M4A, OGG, WebM)</label>
+      <input id="audio-file" type="file" accept="audio/*" />
+      <label for="upload-number">Number to call on human voice</label>
+      <input id="upload-number" placeholder="+1..." />
+      <button id="upload-btn" type="button">Analyze recording &amp; call on human</button>
+      <h2>Audible demo</h2>
+      <p>Speaks the insurance line, then the bot, through your computer speakers. No phone call is placed. Turn your volume up.</p>
+      <button id="play" type="button">Play audible demo</button>
+      <div class="preset">
+        <button type="button" data-hear="Thank you for calling. For English press 1.">IVR: For English press 1</button>
+        <button type="button" data-hear="Please wait on the line. Your call is important to us.">Hold: Please wait on the line</button>
+        <button type="button" data-hear="Hi, this is Megan. How can I help you today?">Person: How can I help you</button>
+        <button type="button" data-hear="Who is this?">Person asks who is calling</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Monitor <span id="phase" class="phase">IDLE</span></h2>
+      <p id="meta">No session yet.</p>
+      <div id="alert-banner" class="alert-banner"></div>
+      <div class="mind">
+        <div><span>Heard</span><p id="heard">Waiting for the line.</p></div>
+        <div><span>Understood as</span><p id="decision">—</p></div>
+        <div><span>Bypass action</span><p id="action">—</p></div>
+      </div>
+      <p id="why"></p>
+      <div class="meters">
+        <div class="meter ivr"><span>Menu</span><i><b id="bar-ivr"></b></i><span id="n-ivr">0</span></div>
+        <div class="meter hold"><span>Hold</span><i><b id="bar-hold"></b></i><span id="n-hold">0</span></div>
+        <div class="meter human"><span>Person</span><i><b id="bar-human"></b></i><span id="n-human">0</span></div>
+      </div>
+      <div id="transcript"></div>
+      <h3>Events</h3>
+      <div id="log" class="log"></div>
+    </section>
+  </main>
+  <script>
+    const phaseEl = document.querySelector('#phase');
+    const metaEl = document.querySelector('#meta');
+    const logEl = document.querySelector('#log');
+    const transcriptEl = document.querySelector('#transcript');
+    const setupEl = document.querySelector('#setup');
+    const startBtn = document.querySelector('#start');
+    const hangupBtn = document.querySelector('#hangup');
+    const tpaInput = document.querySelector('#tpa');
+    const bpoInput = document.querySelector('#bpo');
+    const audioFileInput = document.querySelector('#audio-file');
+    const uploadNumberInput = document.querySelector('#upload-number');
+    const uploadBtn = document.querySelector('#upload-btn');
+    const alertBannerEl = document.querySelector('#alert-banner');
+    const playBtn = document.querySelector('#play');
+    const heardEl = document.querySelector('#heard');
+    const decisionEl = document.querySelector('#decision');
+    const actionEl = document.querySelector('#action');
+    const whyEl = document.querySelector('#why');
+    const demoLines = [...document.querySelectorAll('[data-hear]')].map((button) => button.dataset.hear);
+    let sessionId = null;
+    let source = null;
+    let stream = null;
+    let busy = false;
+    let spokenAi = 0;
+
+    function markStep(phase) {
+      const step = ['CALLING_BPO', 'LIVE'].includes(phase)
+        ? 'handoff'
+        : ['HUMAN', 'ENGAGING'].includes(phase)
+          ? 'person'
+          : phase === 'HOLD'
+            ? 'hold'
+            : phase === 'IVR'
+              ? 'ivr'
+              : '';
+      document.querySelectorAll('#steps [data-step]').forEach((el) => {
+        el.classList.toggle('on', el.dataset.step === step);
+      });
+    }
+
+    function paint(session) {
+      if (!session) return;
+      sessionId = session.id;
+      source = session.source;
+      phaseEl.textContent = session.phase;
+      phaseEl.className = `phase ${session.phase}`;
+      metaEl.textContent = `${session.source} · TPA ${session.tpaNumber} · BPO ${session.bpoNumber}`;
+      hangupBtn.disabled = session.phase === 'ENDED';
+      const mind = session.understanding;
+      if (mind) {
+        heardEl.textContent = mind.heard;
+        decisionEl.textContent = mind.decision;
+        actionEl.textContent = mind.action;
+        whyEl.textContent = mind.why ? `Why: ${mind.why}` : '';
+      } else if (!session.transcript.length) {
+        heardEl.textContent = 'Waiting for the line.';
+        decisionEl.textContent = '—';
+        actionEl.textContent = '—';
+        whyEl.textContent = '';
+      }
+      const scores = session.detector || {};
+      for (const key of ['ivr', 'hold', 'human']) {
+        const value = scores[key] || 0;
+        document.querySelector(`#bar-${key}`).style.width = `${value}%`;
+        document.querySelector(`#n-${key}`).textContent = String(value);
+      }
+      markStep(session.phase);
+      const alertEvent = [...session.events].reverse().find((event) => event.level === 'alert');
+      if (alertEvent) {
+        alertBannerEl.textContent = alertEvent.message;
+        alertBannerEl.classList.add('on');
+      } else {
+        alertBannerEl.textContent = '';
+        alertBannerEl.classList.remove('on');
+      }
+      logEl.innerHTML = session.events
+        .map((event) => {
+          const cls = event.level && event.level !== 'info' ? ` class="${event.level}"` : '';
+          return `<div${cls}>${event.at.slice(11, 19)} ${event.message}</div>`;
+        })
+        .join('');
+      logEl.scrollTop = logEl.scrollHeight;
+      transcriptEl.innerHTML = session.transcript.map((line) => {
+        const who = line.from === 'ai' ? 'Bot' : 'Insurance line';
+        return `<div class="bubble ${line.from}"><span class="who">${who}</span>${line.text}</div>`;
+      }).join('');
+    }
+
+    async function voice(body) {
+      const res = await fetch('/api/demo-voice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok && res.status !== 204) throw new Error('Could not play audio');
+    }
+
+    async function ensureDemo(fresh) {
+      if (!fresh && sessionId && source === 'demo') return;
+      if (stream) stream.close();
+      sessionId = null;
+      source = null;
+      spokenAi = 0;
+      const res = await fetch('/api/sessions/demo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tpaNumber: tpaInput.value, bpoNumber: bpoInput.value }),
+      });
+      const created = await res.json();
+      if (!res.ok) throw new Error(created.error || 'Could not start the demo');
+      paint(created);
+      watch(created.id);
+    }
+
+    async function hearLine(text, fresh) {
+      await ensureDemo(fresh);
+      heardEl.textContent = text;
+      decisionEl.textContent = 'Listening…';
+      actionEl.textContent = '…';
+      await voice({ text, who: 'tpa' });
+      const res = await fetch(`/api/sessions/${sessionId}/hear`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      const session = await res.json();
+      if (!res.ok) throw new Error(session.error || 'Could not score that line');
+      paint(session);
+      if (/^Pressed \d/.test(session.understanding?.action || '')) await voice({ tone: true });
+      const aiLines = session.transcript.filter((line) => line.from === 'ai');
+      for (const line of aiLines.slice(spokenAi)) await voice({ text: line.text, who: 'ai' });
+      spokenAi = aiLines.length;
+    }
+
+    async function loadConfig() {
+      const config = await fetch('/api/config').then((res) => res.json());
+      tpaInput.value = config.defaultTpa || '';
+      bpoInput.value = config.defaultBpo || '';
+      uploadNumberInput.value = config.defaultBpo || '';
+      startBtn.disabled = !config.ready;
+      if (config.ready) {
+        setupEl.textContent = `Live calls use ${config.twilioFrom}. Twilio webhook base is ${config.publicBaseUrl}.`;
+      } else {
+        setupEl.textContent = 'Live calls need PUBLIC_BASE_URL plus the Twilio, OpenAI, and ElevenLabs keys in .env. Rehearsal still works.\n\nTunnel example:\ncloudflared tunnel --url http://localhost:' + config.port;
+      }
+    }
+
+    function watch(id) {
+      if (stream) stream.close();
+      stream = new EventSource(`/api/sessions/${id}/events`);
+      stream.onmessage = (event) => paint(JSON.parse(event.data));
+    }
+
+    startBtn.addEventListener('click', async () => {
+      const ok = confirm('This places a real call to the TPA number, then calls the BPO number when a person answers.');
+      if (!ok) return;
+      startBtn.disabled = true;
+      const res = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tpaNumber: tpaInput.value, bpoNumber: bpoInput.value }),
+      });
+      const body = await res.json();
+      startBtn.disabled = false;
+      if (!res.ok && !body.id) {
+        metaEl.textContent = body.error || 'Could not start';
+        return;
+      }
+      paint(body);
+      watch(body.id);
+    });
+
+    hangupBtn.addEventListener('click', async () => {
+      if (!sessionId) return;
+      const res = await fetch(`/api/sessions/${sessionId}/hangup`, { method: 'POST' });
+      paint(await res.json());
+    });
+
+    uploadBtn.addEventListener('click', async () => {
+      const file = audioFileInput.files?.[0];
+      if (!file) {
+        metaEl.textContent = 'Please select a voice recording file first.';
+        return;
+      }
+      const targetNumber = (uploadNumberInput.value || bpoInput.value || '').trim();
+      if (!targetNumber) {
+        metaEl.textContent = 'Please enter a phone number to call when a human voice is detected.';
+        return;
+      }
+      uploadBtn.disabled = true;
+      metaEl.textContent = `Uploading ${file.name}...`;
+      try {
+        const qs = new URLSearchParams({
+          filename: file.name,
+          bpoNumber: targetNumber,
+        });
+        const res = await fetch(`/api/sessions/upload?${qs.toString()}`, {
+          method: 'POST',
+          headers: { 'Content-Type': file.type || 'audio/wav' },
+          body: file,
+        });
+        const body = await res.json();
+        if (!res.ok) {
+          metaEl.textContent = body.error || 'Upload failed.';
+          return;
+        }
+        paint(body);
+        watch(body.id);
+      } catch (error) {
+        metaEl.textContent = error.message;
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    });
+
+    async function runSpoken(lines, fresh) {
+      if (busy) return;
+      busy = true;
+      playBtn.disabled = true;
+      try {
+        for (let i = 0; i < lines.length; i += 1) await hearLine(lines[i], fresh && i === 0);
+      } catch (error) {
+        metaEl.textContent = error.message;
+      }
+      busy = false;
+      playBtn.disabled = false;
+    }
+
+    playBtn.addEventListener('click', () => runSpoken(demoLines, true));
+
+    document.querySelectorAll('[data-hear]').forEach((button) => {
+      button.addEventListener('click', () => runSpoken([button.dataset.hear], !sessionId || source !== 'demo'));
+    });
+
+    loadConfig();
+  </script>
+</body>
+</html>

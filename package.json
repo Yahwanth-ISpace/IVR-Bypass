@@ -1,0 +1,15 @@
+{
+  "name": "ivr-bypass",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Twilio plugin that waits through a TPA IVR and hold queue, greets a live person, then hands the call to a BPO agent.",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
